@@ -1,0 +1,136 @@
+name: Windows x64 Installer
+
+on:
+    workflow_dispatch: {}
+    push:
+        branches:
+            - main
+            - master
+            - develop
+    pull_request: {}
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+defaults:
+    run:
+        shell: powershell
+
+jobs:
+    build:
+        name: Build Windows 10 x64 installer
+        runs-on: windows-2025
+        env:
+            CONFIG_DIR: ${{ vars.ELEMENT_DESKTOP_CONFIG_DIR || 'element.io/release' }}
+            ELEMENT_WEB_VERSION: ${{ vars.ELEMENT_WEB_VERSION || '' }}
+            VERSION: ${{ vars.ELEMENT_DESKTOP_VERSION || '' }}
+            BUILD_TARGETS: ${{ vars.ELEMENT_DESKTOP_WINDOWS_TARGETS || 'squirrel msi' }}
+            VARIANT_PATH: variant.json
+            RUST_TARGET: x86_64-pc-windows-msvc
+        steps:
+            - name: Check out repository
+              uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+              with:
+                  persist-credentials: false
+
+            - name: Set up pnpm
+              uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061
+
+            - name: Set up Node.js
+              uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+              with:
+                  node-version-file: .node-version
+                  cache: pnpm
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Fetch Element Web package
+              run: |
+                  if ([string]::IsNullOrWhiteSpace($env:ELEMENT_WEB_VERSION)) {
+                      pnpm run fetch --noverify -d "$env:CONFIG_DIR"
+                  } else {
+                      pnpm run fetch --noverify -d "$env:CONFIG_DIR" "$env:ELEMENT_WEB_VERSION"
+                  }
+
+            - name: Copy desktop variant configuration
+              run: Copy-Item -LiteralPath "$env:CONFIG_DIR/build.json" -Destination variant.json
+
+            - name: Generate native cache keys
+              run: |
+                  pnpm --silent electron --no-sandbox --version | Out-File -FilePath electronVersion -Encoding utf8
+                  $hashInput = @()
+                  $hashInput += Get-Content package.json -Raw
+                  $hashInput += Get-ChildItem -Path hak,scripts/hak -Recurse -File | Sort-Object FullName | ForEach-Object {
+                      Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName | Select-Object -ExpandProperty Hash
+                  }
+                  $hashInput -join "`n" | Out-File -FilePath hakHash -Encoding utf8
+
+            - name: Cache hak native modules
+              id: hak-cache
+              uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306
+              with:
+                  path: .hak
+                  key: ${{ runner.os }}-x64-${{ hashFiles('pnpm-lock.yaml', 'electronVersion', 'hakHash') }}
+
+            - name: Install Tcl
+              if: steps.hak-cache.outputs.cache-hit != 'true'
+              run: |
+                  choco install -y magicsplat-tcl-tk --no-progress
+                  "$env:USERPROFILE/AppData/Local/Apps/Tcl86/bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+            - name: Install Netwide Assembler
+              if: steps.hak-cache.outputs.cache-hit != 'true'
+              run: |
+                  choco install -y nasm --no-progress
+                  "C:/Program Files/NASM" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+            - name: Install Rust target
+              if: steps.hak-cache.outputs.cache-hit != 'true'
+              run: |
+                  rustup toolchain install stable --profile minimal --no-self-update
+                  rustup default stable
+                  rustup target add "$env:RUST_TARGET"
+
+            - name: Set up MSVC build tools
+              if: steps.hak-cache.outputs.cache-hit != 'true'
+              uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+              with:
+                  arch: x64
+
+            - name: Build native modules
+              if: steps.hak-cache.outputs.cache-hit != 'true'
+              run: |
+                  refreshenv
+                  pnpm build:native --target "$env:RUST_TARGET"
+
+            - name: Build Windows x64 installers
+              shell: bash
+              run: pnpm build --publish never --x64 -w $BUILD_TARGETS
+
+            - name: Collect installer artifacts
+              run: |
+                  New-Item -ItemType Directory -Force -Path artifacts/windows-x64 | Out-Null
+
+                  $files = @()
+                  $files += Get-ChildItem -Path dist -Recurse -File -Include 'Element Setup*.exe','*.msi','*.nupkg','RELEASES'
+
+                  if ($files.Count -eq 0) {
+                      throw "No Windows installer artifacts were produced under dist."
+                  }
+
+                  foreach ($file in $files) {
+                      Copy-Item -LiteralPath $file.FullName -Destination artifacts/windows-x64
+                  }
+
+            - name: Upload installer artifact
+              uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+              with:
+                  name: windows-10-x64-installer
+                  path: artifacts/windows-x64
+                  if-no-files-found: error
+                  retention-days: 14

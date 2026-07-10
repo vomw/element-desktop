@@ -1,176 +1,120 @@
-![Build](https://github.com/vector-im/element-desktop/actions/workflows/build.yaml/badge.svg)
-![Static Analysis](https://github.com/vector-im/element-desktop/actions/workflows/static_analysis.yaml/badge.svg)
-[![Localazy](https://img.shields.io/endpoint?url=https%3A%2F%2Fconnect.localazy.com%2Fstatus%2Felement-web%2Fdata%3Fcontent%3Dall%26title%3Dlocalazy%26logo%3Dtrue)](https://localazy.com/p/element-web)
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=element-desktop&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=element-desktop)
-[![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=element-desktop&metric=vulnerabilities)](https://sonarcloud.io/summary/new_code?id=element-desktop)
-[![Bugs](https://sonarcloud.io/api/project_badges/measure?project=element-desktop&metric=bugs)](https://sonarcloud.io/summary/new_code?id=element-desktop)
+# Windows x64 Installer Workflow
 
-# Element Desktop
+This repository is configured with one GitHub Actions workflow:
 
-Element Desktop is a Matrix client for desktop platforms with Element Web at its core.
+`Windows x64 Installer` in `.github/workflows/windows-x64-installer.yaml`.
 
-# First Steps
+The workflow builds a Windows x64 installer package from this Electron desktop repository and uploads the generated installer files as the `windows-10-x64-installer` artifact.
 
-Before you do anything else, fetch the dependencies:
+## What the Workflow Runs
 
-```
-pnpm install
-```
+The workflow follows the build commands present in this repository:
 
-# Fetching Element
+1. Installs dependencies with `pnpm install --frozen-lockfile`.
+2. Downloads and packs Element Web with `pnpm run fetch --noverify -d "$CONFIG_DIR"`.
+3. Copies `$CONFIG_DIR/build.json` to `variant.json`, which is read by `electron-builder.ts` through `VARIANT_PATH`.
+4. Builds native hak modules with `pnpm build:native --target x86_64-pc-windows-msvc`.
+5. Builds Windows x64 installers with `pnpm build --publish never --x64 -w $BUILD_TARGETS`.
+6. Uploads the Squirrel installer, MSI, NuGet package, and `RELEASES` file from `dist`.
 
-Since this package is just the Electron wrapper for Element Web, it doesn't contain any of the Element Web code,
-so the first step is to get a working copy of Element Web. There are a few ways of doing this:
+## Repository Variables
 
-```
-# Fetch the prebuilt release Element package from the element-web GitHub releases page. The version
-# fetched will be the same as the local element-desktop package.
-# We're explicitly asking for no config, so the packaged Element will have no config.json.
-pnpm run fetch --noverify --cfgdir ""
-```
+Configure these in GitHub under:
 
-...or if you'd like to use GPG to verify the downloaded package:
+`Settings` -> `Secrets and variables` -> `Actions` -> `Variables`.
 
-```
-# Fetch the Element public key from the element.io web server over a secure connection and import
-# it into your local GPG keychain (you'll need GPG installed). You only need to to do this
-# once.
-pnpm run fetch --importkey
-# Fetch the package and verify the signature
-pnpm run fetch --cfgdir ""
+### `ELEMENT_DESKTOP_CONFIG_DIR`
+
+Optional.
+
+Default:
+
+```text
+element.io/release
 ```
 
-...or either of the above, but fetching a specific version of Element:
+This directory must exist in the repository and must contain:
 
-```
-# Fetch the prebuilt release Element package from the element-web GitHub releases page. The version
-# fetched will be the same as the local element-desktop package.
-pnpm run fetch --noverify --cfgdir "" v1.5.6
-```
-
-If you only want to run the app locally and don't need to build packages, you can
-provide the `webapp` directory directly:
-
-```
-# Assuming you've checked out and built a copy of element-web in ../element-web.
-# Note that you will not be able to `pnpm build` after this, but `pnpm start`
-# will work fine.
-ln -s ../element-web/webapp ./
+```text
+config.json
+build.json
 ```
 
-[TODO: add support for fetching develop builds, arbitrary URLs and arbitrary paths]
+`config.json` is copied into the downloaded Element Web package by `scripts/fetch-package.ts`.
 
-# Building
+`build.json` becomes `variant.json` and supplies the Electron app metadata used by `electron-builder.ts`, including `appId`, `name`, `productName`, `description`, and `protocols`.
 
-## Native Build
+### `ELEMENT_WEB_VERSION`
 
-TODO: List native pre-requisites
+Optional.
 
-Optionally, [build the native modules](https://github.com/vector-im/element-desktop/blob/develop/docs/native-node-modules.md),
-which include support for searching in encrypted rooms and secure storage. Skipping this step is fine, you just won't have those features.
+Default: empty.
 
-Then, run
+When empty, `scripts/fetch-package.ts` uses the desktop version from `package.json` and downloads:
 
-```
-pnpm run build
-```
-
-This will do a couple of things:
-
-- Run the `setversion` script to set the local package version to match whatever
-  version of Element you installed above.
-- Run electron-builder to build a package. The package built will match the operating system
-  you're running the build process on.
-
-## Docker
-
-Alternatively, you can also build using docker, which will always produce the linux package:
-
-```
-# Run this once to make the docker image
-pnpm run docker:setup
-
-pnpm run docker:install
-# if you want to build the native modules (this will take a while)
-pnpm run docker:build:native
-pnpm run docker:build
+```text
+https://github.com/element-hq/element-web/releases/download/v<package version>/element-v<package version>.tar.gz
 ```
 
-After running, the packages should be in `dist/`.
+Set this variable when you need a different Element Web source. Supported values are handled by `scripts/fetch-package.ts`:
 
-# Starting
-
-If you'd just like to run the electron app locally for development:
-
-```
-pnpm start
+```text
+develop
+v1.11.112
+https://example.com/custom-element-web.tar.gz
 ```
 
-# Config
+### `ELEMENT_DESKTOP_VERSION`
 
-If you'd like the packaged Element to have a configuration file, you can create a
-config directory and place `config.json` in there, then specify this directory
-with the `--cfgdir` option to `pnpm run fetch`, eg:
+Optional.
 
+Default: empty.
+
+When set, this value is exposed as `VERSION` during the Electron Builder step. `electron-builder.ts` reads `VERSION` and writes it into `extraMetadata.version`.
+
+Use a valid semver-compatible value.
+
+### `ELEMENT_DESKTOP_WINDOWS_TARGETS`
+
+Optional.
+
+Default:
+
+```text
+squirrel msi
 ```
-mkdir myconfig
-cp /path/to/my/config.json myconfig/
-pnpm run fetch --cfgdir myconfig
+
+This value is passed to Electron Builder as:
+
+```text
+-w $BUILD_TARGETS
 ```
 
-The config dir for the official Element app is in `element.io`. If you use this,
-your app will auto-update itself using builds from element.io.
+The default matches the repository's Windows Electron Builder configuration, which defines:
 
-# Profiles
+```text
+win.target = ["squirrel", "msi"]
+```
 
-To run multiple instances of the desktop app for different accounts, you can
-launch the executable with the `--profile` argument followed by a unique
-identifier, e.g `element-desktop --profile Work` for it to run a separate profile and
-not interfere with the default one.
+## Repository Secrets
 
-Alternatively, a custom location for the profile data can be specified using the
-`--profile-dir` flag followed by the desired path.
+No repository secrets are required by the workflow.
 
-# User-specified config.json
+The workflow builds unsigned Windows installers. The repository's `electron-builder.ts` only configures Windows certificate selection when both of these environment variables are present:
 
-- `%APPDATA%\$NAME\config.json` on Windows
-- `$XDG_CONFIG_HOME/$NAME/config.json` or `~/.config/$NAME/config.json` on Linux
-- `~/Library/Application Support/$NAME/config.json` on macOS
+```text
+ED_SIGNTOOL_SUBJECT_NAME
+ED_SIGNTOOL_THUMBPRINT
+```
 
-In the paths above, `$NAME` is typically `Element`, unless you use `--profile
-$PROFILE` in which case it becomes `Element-$PROFILE`, or it is using one of
-the above created by a pre-1.7 install, in which case it will be `Riot` or
-`Riot-$PROFILE`.
+The workflow does not set those variables. To add signing later, update the workflow to install or import a Windows code-signing certificate, set both variables before the `Build Windows x64 installers` step, and keep `VARIANT_PATH=variant.json`.
 
-You may also specify a different path entirely for the `config.json` file by
-providing the `--config $YOUR_CONFIG_JSON_FILE` to the process, or via the
-`ELEMENT_DESKTOP_CONFIG_JSON` environment variable.
+## Artifact
 
-# Translations
+After a successful run, download the artifact named:
 
-To add a new translation, head to the [translating doc](https://github.com/vector-im/element-web/blob/develop/docs/translating.md).
+```text
+windows-10-x64-installer
+```
 
-For a developer guide, see the [translating dev doc](https://github.com/vector-im/element-web/blob/develop/docs/translating-dev.md).
-
-# Report bugs & give feedback
-
-If you run into any bugs or have feedback you'd like to share, please let us know on GitHub.
-
-To help avoid duplicate issues, please [view existing issues](https://github.com/vector-im/element-web/issues?q=is%3Aopen+is%3Aissue+sort%3Areactions-%2B1-desc) first (and add a +1) or [create a new issue](https://github.com/vector-im/element-web/issues/new/choose) if you can't find it. Please note that this issue tracker is associated with the [element-web](https://github.com/vector-im/element-web) repo, but is also applied to the code in this repo as well.
-
-## Copyright & License
-
-Copyright (c) 2016-2017 OpenMarket Ltd
-
-Copyright (c) 2017 Vector Creations Ltd
-
-Copyright (c) 2017-2025 New Vector Ltd
-
-This software is multi licensed by New Vector Ltd (Element). It can be used either:
-
-(1) for free under the terms of the GNU Affero General Public License (as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version); OR
-
-(2) for free under the terms of the GNU General Public License (as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version); OR
-
-(3) under the terms of a paid-for Element Commercial License agreement between you and Element (the terms of which may vary depending on what you and Element have agreed to).
-Unless required by applicable law or agreed to in writing, software distributed under the Licenses is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the Licenses for the specific language governing permissions and limitations under the Licenses.
+It contains the generated installer files copied from `dist`, including the Squirrel setup executable and MSI when both default targets are enabled.
