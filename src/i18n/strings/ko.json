@@ -32,11 +32,6 @@
         "speech_start_speaking": "말하기 시작하기",
         "speech_stop_speaking": "말하기 중단하기"
     },
-    "eol": {
-        "no_more_updates": "현재 지원되지 않는 macOS 버전을 사용 중입니다. %(brand)s 업데이트를 계속 받으시려면 운영 체제를 업그레이드해 주세요.",
-        "title": "시스템이 지원되지 않습니다",
-        "warning": "현재 지원되지 않는 macOS 버전을 사용 중입니다. %(brand)s을(를) 계속 사용하시려면 운영 체제를 업그레이드해야 합니다."
-    },
     "file_menu": {
         "label": "파일"
     },

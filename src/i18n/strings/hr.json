@@ -32,11 +32,6 @@
         "speech_start_speaking": "Počnite govoriti",
         "speech_stop_speaking": "Prestanite govoriti"
     },
-    "eol": {
-        "no_more_updates": "Upotrebljavate nepodržanu inačicu macOS-a. Nadogradite kako biste primili ažuriranja za %(brand)s.",
-        "title": "Sustav nije podržan",
-        "warning": "Upotrebljavate nepodržanu inačicu macOS-a. Nadogradite kako biste osigurali da %(brand)s nastavi s radom."
-    },
     "file_menu": {
         "label": "Datoteka"
     },

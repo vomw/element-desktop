@@ -14,7 +14,6 @@ import {
     app,
     BrowserWindow,
     Menu,
-    autoUpdater,
     dialog,
     type Input,
     type Event,
@@ -38,7 +37,6 @@ import * as tray from "./tray.js";
 import Store from "./store.js";
 import { buildMenuTemplate } from "./vectormenu.js";
 import webContentsHandler from "./webcontents-handler.js";
-import * as updater from "./updater.js";
 import ProtocolHandler from "./protocol.js";
 import { _t, AppLocalization } from "./language-helper.js";
 import { setDisplayMediaCallback } from "./displayMediaCallback.js";
@@ -67,7 +65,6 @@ if (argv["help"]) {
         `  --config:             Path to the config.json file. May also be specified via the ELEMENT_DESKTOP_CONFIG_JSON environment variable.\n` +
             `                         Otherwise use the default user location '${app.getPath("userData")}'`,
     );
-    console.log("  --no-update:          Disable automatic updating.");
     console.log("  --hidden:             Start the application hidden in the system tray.");
     console.log("  --help:               Displays this help message.");
     console.log("And more such as --proxy, see:" + "https://electronjs.org/docs/api/command-line-switches");
@@ -278,12 +275,6 @@ const exitShortcuts: Array<(input: Input, platform: string) => boolean> = [
 
 void configureSentry();
 
-// handle uncaught errors otherwise it displays
-// stack traces in popup dialogs, which is terrible (which
-// it will do any time the auto update poke fails, and there's
-// no other way to catch this error).
-// Assuming we generally run from the console when developing,
-// this is far preferable.
 process.on("uncaughtException", function (error: Error): void {
     console.log("Unhandled exception", error);
 });
@@ -420,15 +411,6 @@ app.on("ready", async () => {
             path: absTarget,
         });
     });
-
-    // Minimist parses `--no-`-prefixed arguments as booleans with value `false` rather than verbatim.
-    if (argv["update"] === false) {
-        console.log("Auto update disabled via command line flag");
-    } else if (global.vectorConfig["update_base_url"]) {
-        void updater.start(global.vectorConfig["update_base_url"]);
-    } else {
-        console.log("No update_base_url is defined: auto update is disabled");
-    }
 
     // Set up i18n before loading storage as we need translations for dialogs
     global.appLocalization = new AppLocalization({
@@ -612,7 +594,6 @@ function beforeQuit(): void {
 }
 
 app.on("before-quit", beforeQuit);
-autoUpdater.on("before-quit-for-update", beforeQuit);
 
 app.on("second-instance", (ev, commandLine, workingDirectory) => {
     // If other instance launched with --hidden then skip showing window

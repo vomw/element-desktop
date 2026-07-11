@@ -16,8 +16,6 @@ import { ipcRenderer, contextBridge, IpcRendererEvent } from "electron";
 const CHANNELS = [
     "app_onAction",
     "before-quit",
-    "check_updates",
-    "install_update",
     "ipcCall",
     "ipcReply",
     "loudNotification",
@@ -25,7 +23,6 @@ const CHANNELS = [
     "seshat",
     "seshatReply",
     "setBadgeCount",
-    "update-downloaded",
     "userDownloadCompleted",
     "userDownloadAction",
     "openDesktopCapturerSourcePicker",

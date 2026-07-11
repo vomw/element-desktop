@@ -136,7 +136,7 @@ async function main(): Promise<number | undefined> {
     if (cfgDir === undefined) {
         console.log("No config directory set");
         console.log("Specify a config directory with --cfgdir or -d");
-        console.log("To build with no config (and no auto-update), pass the empty string (-d '')");
+        console.log("To build with no config, pass the empty string (-d '')");
         return 1;
     }
 
