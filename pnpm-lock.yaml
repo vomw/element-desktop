@@ -20,9 +20,6 @@ importers:
 
   .:
     dependencies:
-      '@sentry/electron':
-        specifier: ^7.0.0
-        version: 7.9.0
       auto-launch:
         specifier: ^5.0.5
         version: 5.0.6
@@ -105,9 +102,6 @@ importers:
       electron-builder:
         specifier: 26.8.2
         version: 26.8.2(electron-builder-squirrel-windows@26.8.2)
-      electron-builder-squirrel-windows:
-        specifier: 26.8.2
-        version: 26.8.2(dmg-builder@26.8.2)
       electron-devtools-installer:
         specifier: ^4.0.0
         version: 4.0.0

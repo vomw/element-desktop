@@ -18,8 +18,6 @@
         "https://scalar-staging.vector.im/api",
         "https://scalar-staging.riot.im/scalar/api"
     ],
-    "bug_report_endpoint_url": "https://rageshakes.element.io/api/submit",
-    "uisi_autorageshake_app": "element-auto-uisi",
     "show_labs_settings": true,
     "room_directory": {
         "servers": ["matrix.org", "gitter.im"]
@@ -38,14 +36,6 @@
             "text": "Cookie Policy"
         }
     ],
-    "sentry": {
-        "dsn": "https://029a0eb289f942508ae0fb17935bd8c5@sentry.matrix.org/6",
-        "environment": "nightly"
-    },
-    "posthog": {
-        "project_api_key": "phc_Jzsm6DTm6V2705zeU5dcNvQDlonOR68XvX2sh1sEOHO",
-        "api_host": "https://posthog.element.io"
-    },
     "privacy_policy_url": "https://element.io/cookie-policy",
     "features": {
         "threadsActivityCentre": true,

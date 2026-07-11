@@ -166,7 +166,7 @@ const config: Omit<Writable<Configuration>, "electronFuses"> & {
         badgeIcon: "build/icon.icon",
     },
     win: {
-        target: ["squirrel", "msi"],
+        target: ["msi"],
         signtoolOptions: {
             signingHashAlgorithms: ["sha256"],
         },

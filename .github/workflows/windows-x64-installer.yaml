@@ -28,7 +28,7 @@ jobs:
             CONFIG_DIR: ${{ vars.ELEMENT_DESKTOP_CONFIG_DIR || 'element.io/release' }}
             ELEMENT_WEB_VERSION: ${{ vars.ELEMENT_WEB_VERSION || '' }}
             VERSION: ${{ vars.ELEMENT_DESKTOP_VERSION || '' }}
-            BUILD_TARGETS: ${{ vars.ELEMENT_DESKTOP_WINDOWS_TARGETS || 'squirrel msi' }}
+            BUILD_TARGETS: msi
             VARIANT_PATH: variant.json
             RUST_TARGET: x86_64-pc-windows-msvc
         steps:
@@ -117,7 +117,7 @@ jobs:
                   New-Item -ItemType Directory -Force -Path artifacts/windows-x64 | Out-Null
 
                   $files = @()
-                  $files += Get-ChildItem -Path dist -Recurse -File -Include 'Element Setup*.exe','*.msi','*.nupkg','RELEASES'
+                  $files += Get-ChildItem -Path dist -Recurse -File -Include '*.msi'
 
                   if ($files.Count -eq 0) {
                       throw "No Windows installer artifacts were produced under dist."

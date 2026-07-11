@@ -8,8 +8,6 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-// Squirrel on windows starts the app with various flags as hooks to tell us when we've been installed/uninstalled etc.
-import "./squirrelhooks.js";
 import {
     app,
     BrowserWindow,
@@ -21,8 +19,6 @@ import {
     protocol,
     desktopCapturer,
 } from "electron";
-// eslint-disable-next-line n/file-extension-in-import
-import * as Sentry from "@sentry/electron/main";
 import path, { dirname } from "node:path";
 import windowStateKeeper from "electron-window-state";
 import fs, { promises as afs } from "node:fs";
@@ -236,21 +232,6 @@ function loadConfig(): Promise<void> {
     return loadConfigPromise;
 }
 
-// Configure Electron Sentry and crashReporter using sentry.dsn in config.json if one is present.
-async function configureSentry(): Promise<void> {
-    await loadConfig();
-    const { dsn, environment } = global.vectorConfig.sentry || {};
-    if (dsn) {
-        console.log(`Enabling Sentry with dsn=${dsn} environment=${environment}`);
-        Sentry.init({
-            dsn,
-            environment,
-            // We don't actually use this IPC, but we do not want Sentry injecting preloads
-            ipcMode: Sentry.IPCMode.Classic,
-        });
-    }
-}
-
 // Set up globals for Tray
 async function setupGlobals(): Promise<void> {
     const asarPath = await getAsarPath();
@@ -272,8 +253,6 @@ const exitShortcuts: Array<(input: Input, platform: string) => boolean> = [
     (input, platform): boolean =>
         platform === "darwin" && input.meta && !input.control && input.key.toUpperCase() === "Q",
 ];
-
-void configureSentry();
 
 process.on("uncaughtException", function (error: Error): void {
     console.log("Unhandled exception", error);
